@@ -1,3 +1,4 @@
+import Papa from "papaparse";
 import type { Word } from './types';
 
 interface CsvRow {
@@ -21,7 +22,7 @@ export async function loadWords() : Promise<Word[]> {
 
     const csvText = await response.text();
 
-    const result: Papa.parse<CsvRow>(csvText, {
+    const result = Papa.parse<CsvRow>(csvText, {
         header: true,
         skipEmptyLines: true,
     });
@@ -31,8 +32,35 @@ export async function loadWords() : Promise<Word[]> {
         throw new Error("Failed to parse CSV file");
     }
 
-  const requiredHeaders = [
+const requiredHeaders = [
     "分類", "分類の詳細", "分野", "韓国語",
     "漢字表記", "日本語の意味",
     "注意点・用例", "学習範囲の目安",
-  ];
+];
+
+if (!requiredHeaders.every(
+    (name) => result.meta.fields?.includes(name)
+)) {
+    throw new Error("CSV file is missing required headers");
+}
+
+const words: Word[] = result.data.map((row) => {
+    if (row.分類 !== "①" && row.分類 !== "②") {
+        throw new Error("不明な分類があります。");
+    }
+
+    return {
+        id: `${row.韓国語}_${row.漢字表記}` ,
+        category: row.分類 === "①" ? "common" : "caution",
+        subCategory: row.分類の詳細,
+        field: row.分野,
+        korean: row.韓国語,
+        hanja: row.漢字表記,
+        japanese: row.日本語の意味,
+        notes: row.注意点・用例,
+        learningRange: row.学習範囲の目安,
+    };
+});
+
+return words;
+}
