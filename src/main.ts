@@ -3,25 +3,35 @@ import { loadWords } from "./data";
 
 async function main() {
   const app = document.querySelector<HTMLDivElement>("#app");
+  if (!app) {
+    throw new Error("表示先の要素が見つかりません。");
+  }
 
   app.textContent = "Loading words...";
-  
+
   try {
     const words = await loadWords();
 
-    const commonCount = words.filter(word => word.level === "common").length;
-    const cautionCount = words.filter(word => word.level === "caution").length;
+    const commonCount = words.filter(
+      word => word.category === "common"
+    ).length;
+    
+    const cautionCount = words.filter(
+      word => word.category === "caution"
+    ).length;
 
-    app.innerHTML = 
-      <h1>韓国語漢字語トレーニング</h1>
-      
+    app.innerHTML = `
+
+          <h1>韓国語漢字語トレーニング</h1>
+
       <div class="summary">
         <div>全語彙<strong>${words.length}</strong></div>
-        <div>共通語<strong>${commonCount}</strong></div>
-        <div>要注意語<strong>${cautionCount}</strong></div>
-      </div>`;
+        <div>① 共通語<strong>${commonCount}</strong></div>
+        <div>② 要注意語<strong>${cautionCount}</strong></div>
+      </div>
 
       <h2>語彙データ（最初の10件）</h2>
+
       <table>
         <thead>
           <tr>
@@ -38,6 +48,10 @@ async function main() {
 
     const tbody = app.querySelector("tbody");
 
+    if (!tbody) {
+      throw new Error("表を生成できませんでした。");
+    }
+
     for (const word of words.slice(0, 10)) {
       const tr = document.createElement("tr");
 
@@ -50,10 +64,11 @@ async function main() {
       tbody.appendChild(tr);
     }
 
-    console.log("Loaded words:", words);
+  console.log("Words loaded:", words);
+
   } catch (error) {
     console.error(error);
-    app.textContent = `エラー；${String(error)}`;
+    app.textContent = `エラー: ${String(error)}`;
   }
 }
 
