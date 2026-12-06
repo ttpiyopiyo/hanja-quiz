@@ -143,8 +143,9 @@ async function main(): Promise<void> {
 
           const explanation = document.createElement("p");
           explanation.textContent =
-            `${question.correct.korean}` + `${question.correct.hanja}` + `${question.correct.japanese}`;
-
+            `${question.correct.korean} ` +
+            `（${question.correct.hanja}）` +
+            `＝ ${question.correct.japanese}`;
           feedbackElement.append(verdict, explanation);
 
           if (question.correct.note.trim()) {
