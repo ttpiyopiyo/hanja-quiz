@@ -1,21 +1,21 @@
 import type { Word } from './types';
 
 export interface QuizQuestion {
-  correct: Word;
-  choices: Word[];
+correct: Word;
+choices: Word[];
 }
 
 // 配列の順番をランダムに並べ替える
 function shuffled<T>(items: T[]): T[] {
-  const result = [...items];
+const result = [...items];
 
-  for (let i = result.length - 1; i > 0; i--) {
+for (let i = result.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
 
     [result[i], result[j]] = [result[j], result[i]];
-  }
+}
 
-  return result;
+return result;
 }
 
 // 五択問題を一つ生成する
@@ -62,7 +62,7 @@ export function createQuestion(
     const wrongChoices: Word[] = [];
 
     // 誤答を4件集める。
-    for (const candidate of words) {
+    for (const candidate of shuffled(eligible)) {
         const label = candidate.japanese.trim();
 
         if (

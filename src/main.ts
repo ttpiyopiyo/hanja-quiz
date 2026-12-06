@@ -61,10 +61,10 @@ async function main(): Promise<void> {
             正解 ${correctCount}問
           </p>
 
-          <selection class="question-card">
+          <section class="question-card">
             <p>次の韓国語の意味は？</p>
             <div id="question-word"></div>
-          </selection>
+          </section>
           
           <div id="choices" class="choices"></div>
 
@@ -75,10 +75,20 @@ async function main(): Promise<void> {
         </main>
       `;
 
-      const wordElement = root.querySelector("#question-word");
-      const choicesElement = root.querySelector("#choices");
-      const feedbackElement = root.querySelector("#feedback");
-      const nextButton = root.querySelector("#next");
+      const wordElement = root.querySelector<HTMLDivElement>("#question-word");
+      const choicesElement = root.querySelector<HTMLDivElement>("#choices");
+      const feedbackElement = root.querySelector<HTMLDivElement>("#feedback");
+      const nextButton = root.querySelector<HTMLButtonElement>("#next");
+
+      // 必要なHTML要素が存在するか確認
+      if (
+        !wordElement ||
+        !choicesElement ||
+        !feedbackElement ||
+        !nextButton
+      ) {
+        throw new Error("必要なHTML要素が見つかりません。");
+      }
 
       wordElement.textContent = question.correct.korean;
 
@@ -100,6 +110,7 @@ async function main(): Promise<void> {
         button.addEventListener("click", () => {
           if (answered) {
             return;
+          }
 
           answered = true;
           answeredCount++;
@@ -122,8 +133,7 @@ async function main(): Promise<void> {
             else if (item === button) {
               item.classList.add("incorrect");
             }
-          }
-          );};
+          });
 
           // 正誤と解説の表示
           feedbackElement.hidden = false;
@@ -144,7 +154,7 @@ async function main(): Promise<void> {
           }
 
           nextButton.hidden = false;
-          nextButton.textContent = answeredCount < TOTAL_QUESTIONS ? "結果を見る" : "次の問題";
+          nextButton.textContent = answeredCount === TOTAL_QUESTIONS ? "結果を見る" : "次の問題";
         });
       });
       
