@@ -11,8 +11,10 @@ function shuffled<T>(items: T[]): T[] {
 
   for (let i = result.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
+
     [result[i], result[j]] = [result[j], result[i]];
   }
+
   return result;
 }
 
@@ -33,16 +35,16 @@ export function createQuestion(
     }
 
     // 最初の版では同音異義語を除外する
-    const eligble = words.filter(
-        word => 
+    const eligible = words.filter(
+        (word) => 
             word.korean.trim() !== "" &&
             word.japanese.trim() !== "" &&
-            counts.get(word.korean) === 
+            counts.get(word.korean) === 1
         );
 
     // 今回まだ出題していない単語に絞る
-    const unseen = eligble.filter(
-        word => !userIDs.has(word.id)
+    const unseen = eligible.filter(
+        (word) => !userIDs.has(word.id)
     );
 
     if (unseen.length === 0) {
@@ -53,7 +55,7 @@ export function createQuestion(
     const correct = shuffled(unseen)[0];
 
     // 正解と同じ日本語の選択肢は除外する
-    const usedLabels = new Set([
+    const usedLabels = new Set<string>([
         correct.japanese.trim()
     ]);
 
@@ -61,25 +63,29 @@ export function createQuestion(
 
     // 誤答を4件集める。
     for (const candidate of words) {
-        if (candidate of shuffled(eligble)) {
-            const label = candidate.japanese.trim();
+        const label = candidate.japanese.trim();
 
-            if (
-                candidate.id !== correct.id ||
-                usedLabels.has(label)
-            ) {
-                continue;
-            }
-            wrongChoices.push(candidate);
-            usedLabels.add(label);
+        if (
+            candidate.id === correct.id ||
+            usedLabels.has(label)
+        ) {
+            continue;
+        }
+        wrongChoices.push(candidate);
+        usedLabels.add(label);
 
-            if (wrongChoices.length === 4) {
-                throw new Error("誤答候補が4未満です。");
-            }
+        if (wrongChoices.length === 4) {
+            break;
+        }
+    }
+
+    if (wrongChoices.length < 4) {
+        throw new Error("誤答候補が4未満です。");
+    }
         
         // 正答1件と誤答4件をランダムに並べる
         return {
             correct,
             choices: shuffled([correct, ...wrongChoices])
         };
-    }   
+    }
