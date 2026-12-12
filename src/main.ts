@@ -1,10 +1,7 @@
 import "./style.css";
 import { loadWords } from "./data";
-import { createQuestion, directions, getEligibleWords, type ActiveDirection } from "./quiz";
+import { createQuiz, directions, TOTAL_QUESTIONS, type QuizQuestion } from "./quiz";
 import type { QuizSettings } from "./quiz-settings";
-import type { Word } from "./types";
-
-const TOTAL_QUESTIONS = 10;
 
 async function main(): Promise<void> {
   const app = document.querySelector<HTMLDivElement>("#app");
@@ -19,17 +16,15 @@ async function main(): Promise<void> {
   try {
     const words = await loadWords();
     const labels = { all: "全語彙", common: "①共通語", caution: "②要注意語" };
-    let settings: QuizSettings & { direction: ActiveDirection } = {
+    let settings: QuizSettings = {
       scope: "all",
       direction: "ko-ja",
     };
-    let quizWords: Word[] = [];
-
-    const userIDs = new Set<string>();
+    let questions: QuizQuestion[] = [];
     let answeredCount = 0;
     let correctCount = 0;
 
-    function showSettings(): void {
+    function showSettings(errorMessage = ""): void {
       root.innerHTML = `
         <main class="quiz-container">
           <h1>韓国語漢字語クイズ</h1>
@@ -65,12 +60,20 @@ async function main(): Promise<void> {
                   ${settings.direction === "ja-ko" ? "checked" : ""}>
                 ${directions["ja-ko"].label}
               </label>
+              <label class="choice-button">
+                <input type="radio" name="direction" value="mixed"
+                  ${settings.direction === "mixed" ? "checked" : ""}>
+                双方向混合（各5問）
+              </label>
             </fieldset>
+            ${errorMessage ? '<p role="alert"></p>' : ""}
             <button class="action-button" type="submit">クイズを開始する</button>
           </form>
         </main>
       `;
 
+      const alert = root.querySelector('[role="alert"]');
+      if (alert) alert.textContent = errorMessage;
       const form = root.querySelector("form");
       if (!form) {
         throw new Error("設定フォームが見つかりません。");
@@ -81,19 +84,24 @@ async function main(): Promise<void> {
         const scope = data.get("category");
         const direction = data.get("direction");
         if (scope !== "all" && scope !== "common" && scope !== "caution") return;
-        if (direction !== "ko-ja" && direction !== "ja-ko") return;
+        if (direction !== "ko-ja" && direction !== "ja-ko" && direction !== "mixed") return;
 
         settings = { scope, direction };
-        const eligible = getEligibleWords(words, direction);
-        quizWords = eligible.filter((word) => scope === "all" || word.category === scope);
         startQuiz();
       });
     }
 
     function startQuiz(): void {
+      try {
+        questions = createQuiz(words, settings);
+      } catch (error) {
+        const count = settings.direction === "mixed" ? "各方向5問ずつ" : "10問";
+        const reason = error instanceof Error ? error.message : String(error);
+        showSettings(`${reason} 五択問題を${count}作れません。出題範囲か方向を変更してください。`);
+        return;
+      }
       answeredCount = 0;
       correctCount = 0;
-      userIDs.clear();
       showQuestion();
     }
 
@@ -102,7 +110,7 @@ async function main(): Promise<void> {
       root.innerHTML = `
         <main class="quiz-container">
         <h1>クイズ終了！</h1>
-        <p class="progress">${labels[settings.scope]}・${directions[settings.direction].label}</p>
+        <p class="progress">${labels[settings.scope]}・${settings.direction === "mixed" ? "双方向混合" : directions[settings.direction].label}</p>
         <p class="result-score">
           ${TOTAL_QUESTIONS}問中、${correctCount}問正解でした。
         </p>
@@ -112,7 +120,7 @@ async function main(): Promise<void> {
         `;
     
       root.querySelector("#restart")?.addEventListener("click", startQuiz);
-      root.querySelector("#settings")?.addEventListener("click", showSettings);
+      root.querySelector("#settings")?.addEventListener("click", () => showSettings());
     }
 
     // クイズの問題を表示
@@ -122,9 +130,8 @@ async function main(): Promise<void> {
         return;
       }
       
-      const { prompt, answer, label } = directions[settings.direction];
-      const question = createQuestion(quizWords, userIDs, settings.direction);
-      userIDs.add(question.correct.id);
+      const question = questions[answeredCount];
+      const { prompt, answer, label } = directions[question.direction];
 
       root.innerHTML = `
         <main class="quiz-container">
@@ -218,10 +225,10 @@ async function main(): Promise<void> {
           verdict.textContent = isCorrect ? "正解！" : "不正解";
 
           const explanation = document.createElement("p");
-          explanation.textContent =
-            `${question.correct.korean} ` +
-            `（${question.correct.hanja}）` +
-            `＝ ${question.correct.japanese}`;
+          const { korean, hanja, japanese } = question.correct;
+          explanation.textContent = prompt === "korean"
+            ? `${korean}（${hanja}）＝ ${japanese}`
+            : `${japanese} ＝ ${korean}（${hanja}）`;
           feedbackElement.append(verdict, explanation);
 
           if (question.correct.note.trim()) {

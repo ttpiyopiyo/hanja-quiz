@@ -1,5 +1,7 @@
 import type { Word } from './types';
-import type { QuizDirection } from "./quiz-settings";
+import type { QuizDirection, QuizSettings } from "./quiz-settings";
+
+export const TOTAL_QUESTIONS = 10;
 
 export type ActiveDirection = Exclude<QuizDirection, "mixed">;
 
@@ -14,6 +16,7 @@ export const directions = {
 }>;
 
 export interface QuizQuestion {
+direction: ActiveDirection;
 correct: Word;
 choices: Word[];
 }
@@ -62,7 +65,7 @@ export function createQuestion(
     );
 
     if (unseen.length === 0) {
-        throw new Error("出題可能な残っていません。");
+        throw new Error("出題可能な単語が残っていません。");
     }
 
     // 正解となる単語を選択
@@ -100,7 +103,48 @@ export function createQuestion(
         
         // 正答1件と誤答4件をランダムに並べる
         return {
+            direction,
             correct,
             choices: shuffled([correct, ...wrongChoices])
         };
     }
+
+// 開始前に全問を生成し、途中で候補が足りなくなるのを防ぐ。
+export function createQuiz(words: Word[], settings: QuizSettings): QuizQuestion[] {
+    const { scope, direction } = settings;
+    const questions: QuizQuestion[] = [];
+
+    function candidatesFor(mode: ActiveDirection): Word[] {
+        return getEligibleWords(words, mode).filter(
+            (word) => scope === "all" || word.category === scope
+        );
+    }
+
+    function addQuestions(mode: ActiveDirection, pool: Word[], count: number, reserved: string[] = []) {
+        const excluded = new Set([...reserved, ...questions.map((q) => q.correct.id)]);
+        for (let i = 0; i < count; i++) {
+            const question = createQuestion(pool, excluded, mode);
+            questions.push(question);
+            excluded.add(question.correct.id);
+        }
+    }
+
+    if (direction !== "mixed") {
+        addQuestions(direction, candidatesFor(direction), TOTAL_QUESTIONS);
+        return questions;
+    }
+
+    const half = TOTAL_QUESTIONS / 2;
+    const korean = candidatesFor("ko-ja");
+    const japanese = candidatesFor("ja-ko");
+    const koreanIds = new Set(korean.map((word) => word.id));
+    const japaneseIds = [...new Set(japanese.map((word) => word.id))];
+    const shared = japaneseIds.filter((id) => koreanIds.has(id));
+
+    // 日→韓専用の語だけで足りない分を、共通のIDから予約する。
+    const japaneseOnly = japaneseIds.length - shared.length;
+    const reserved = shuffled(shared).slice(0, Math.max(0, half - japaneseOnly));
+    addQuestions("ko-ja", korean, half, reserved);
+    addQuestions("ja-ko", japanese, half);
+    return shuffled(questions);
+}

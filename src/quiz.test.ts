@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createQuestion, getEligibleWords } from "./quiz";
+import { createQuestion, createQuiz, getEligibleWords } from "./quiz";
 import type { Word } from "./types";
 
 function word(korean: string, hanja: string, japanese: string): Word {
@@ -61,5 +61,59 @@ describe.each(cases)("$direction", ({ direction, answer, retained }) => {
   it("候補が5語あっても、選択肢が4種類しかなければエラーになる", () => {
     const candidates = [...unique.slice(0, 3), ...retained];
     expect(() => createQuestion(candidates, new Set(), direction)).toThrow(/誤答候補/);
+  });
+});
+
+describe("双方向混合", () => {
+  const settings = { scope: "all", direction: "mixed" } as const;
+  // 両方向で使える6語と、各方向でしか使えない2語ずつ。
+  const common = [...words, word("시간", "時間", "時間"), word("가족", "家族", "家族")];
+  const caution = Array.from({ length: 10 }, (_, i): Word => ({
+    ...word(`주의${i}`, "注意", `注意${i}`), category: "caution",
+  }));
+
+  it("各方向5問ずつ、異なる10個の正解IDを割り当てる", () => {
+    const quiz = createQuiz(common, settings);
+    for (const { direction } of cases) {
+      expect(quiz.filter((q) => q.direction === direction)).toHaveLength(5);
+    }
+    expect(new Set(quiz.map((q) => q.correct.id)).size).toBe(10);
+  });
+
+  it("全問で選択肢の表記が5種類あり、正答は1件だけになる", () => {
+    for (const { direction, correct, choices } of createQuiz(common, settings)) {
+      const answer = direction === "ko-ja" ? "japanese" : "korean";
+      expect(choices).toHaveLength(5);
+      expect(choices.filter((item) => item.id === correct.id)).toHaveLength(1);
+      expect(new Set(choices.map((item) => item[answer].trim())).size).toBe(5);
+    }
+  });
+
+  it("韓→日は同音異義語、日→韓は同訳語を候補から除外する", () => {
+    for (const { direction, choices } of createQuiz(common, settings)) {
+      const excluded = direction === "ko-ja" ? sameKorean : sameJapanese;
+      for (const item of excluded) expect(choices).not.toContainEqual(item);
+    }
+  });
+
+  it.each(["common", "caution"] as const)("%s の範囲を正解と誤答の両方に適用する", (scope) => {
+    const quiz = createQuiz([...common, ...caution], { ...settings, scope });
+    for (const { correct, choices } of quiz) {
+      expect(correct.category).toBe(scope);
+      expect(choices.every((item) => item.category === scope)).toBe(true);
+    }
+  });
+
+  it("各方向に5語以上あっても合計で10個のIDがなければ開始しない", () => {
+    expect(() => createQuiz(words, settings)).toThrow(/出題可能/);
+  });
+
+  it("片方の方向で選択肢が4種類しかない場合は開始しない", () => {
+    const pool = [
+      ...unique.slice(0, 3), ...sameKorean, ...sameJapanese,
+      word("이상", "以上", "以上"), word("이상", "理想", "理想"),
+      word("착수", "着手", "開始"),
+    ];
+    expect(() => createQuiz(pool, settings)).toThrow(/誤答候補/);
   });
 });
