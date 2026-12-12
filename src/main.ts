@@ -1,6 +1,7 @@
 import "./style.css";
 import { loadWords } from "./data";
 import { createQuestion, getEligibleWords } from "./quiz";
+import type { QuizScope } from "./quiz-settings";
 import type { Word } from "./types";
 
 const TOTAL_QUESTIONS = 10;
@@ -17,8 +18,8 @@ async function main(): Promise<void> {
 
   try {
     const words = getEligibleWords(await loadWords());
-    const labels = { all: "① 全語彙", common: "② 共通語", caution: "③ 要注意語" };
-    let category: Word["category"] | "all" = "all";
+    const labels = { all: "全語彙", common: "①共通語", caution: "②要注意語" };
+    let category: QuizScope = "all";
     let quizWords: Word[] = [];
 
     const userIDs = new Set<string>();
