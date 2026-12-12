@@ -18,11 +18,8 @@ for (let i = result.length - 1; i > 0; i--) {
 return result;
 }
 
-// 五択問題を一つ生成する
-export function createQuestion(
-    words: Word[],
-    userIDs: ReadonlySet<string>
-): QuizQuestion {
+// 分類をまたぐ同音異義語も除外するため、全単語を対象にする
+export function getEligibleWords(words: Word[]): Word[] {
 
     // 同じ韓国語表記が何件あるか調べる
     const counts = new Map<string, number>();
@@ -35,13 +32,20 @@ export function createQuestion(
     }
 
     // 最初の版では同音異義語を除外する
-    const eligible = words.filter(
+    return words.filter(
         (word) => 
             word.korean.trim() !== "" &&
             word.japanese.trim() !== "" &&
             counts.get(word.korean) === 1
         );
 
+}
+
+// 選択した範囲の単語から五択問題を一つ生成する
+export function createQuestion(
+    eligible: Word[],
+    userIDs: ReadonlySet<string>
+): QuizQuestion {
     // 今回まだ出題していない単語に絞る
     const unseen = eligible.filter(
         (word) => !userIDs.has(word.id)
