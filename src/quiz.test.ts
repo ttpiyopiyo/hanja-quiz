@@ -19,6 +19,53 @@ const sameKorean = [word("수도", "首都", "首都"), word("수도", "水道",
 const sameJapanese = [word("시작", "始作", "開始"), word("개시", "開始", "開始")];
 const words = [...unique, ...sameKorean, ...sameJapanese];
 
+describe("苦手語復習", () => {
+  const settings = { direction: "mixed", scope: "common" } as const;
+  const forward = unique.map(({ id }) => ({ wordId: id, direction: "ko-ja" as const }));
+  const reverse = { wordId: sameKorean[0].id, direction: "ja-ko" } as const;
+
+  it("対象がない場合や逆方向の記録しかない場合は通常問題を補充しない", () => {
+    expect(createQuiz(words, settings, [])).toEqual([]);
+    expect(createQuiz(words, { ...settings, direction: "ko-ja" }, [reverse])).toEqual([]);
+  });
+
+  it("対象が1語でも通常語彙で五択を作る", () => {
+    const quiz = createQuiz(words, settings, [reverse]);
+    expect(quiz).toHaveLength(1);
+    const [q] = quiz;
+    expect(q.direction).toBe("ja-ko");
+    expect(q.correct.id).toBe(reverse.wordId);
+    expect(q.choices).toHaveLength(5);
+    expect(q.choices.filter((w) => w.id === reverse.wordId)).toHaveLength(1);
+    expect(new Set(q.choices.map((w) => w.korean)).size).toBe(5);
+  });
+
+  it("混合で4対1の偏りを保ち、範囲外の語と重複する問題文は除く", () => {
+    const other: Word = { ...word("시간", "時間", "時間"), category: "caution" };
+    const quiz = createQuiz([...words, other], settings, [
+      ...forward, reverse, { wordId: other.id, direction: "ko-ja" },
+      { wordId: sameKorean[1].id, direction: "ko-ja" },
+    ]);
+    expect(quiz).toHaveLength(5);
+    expect(quiz.filter((q) => q.direction === "ko-ja")).toHaveLength(4);
+    expect(quiz.every((q) => q.choices.every((w) => w.category === "common"))).toBe(true);
+  });
+
+  it("同じIDが両方向で対象でも1セットに1回だけ出す", () => {
+    const quiz = createQuiz(words, settings, [...forward, { ...forward[0], direction: "ja-ko" }]);
+    expect(quiz).toHaveLength(4);
+    expect(new Set(quiz.map((q) => q.correct.id)).size).toBe(4);
+  });
+
+  it("片方向のみでも最大10問まで出題する", () => {
+    const pool = Array.from({ length: 12 }, (_, i) => word(`단어${i}`, "單語", `単語${i}`));
+    const targets = pool.map((w) => ({ wordId: w.id, direction: "ja-ko" as const }));
+    const quiz = createQuiz(pool, settings, targets);
+    expect(quiz).toHaveLength(10);
+    expect(quiz.every((q) => q.direction === "ja-ko")).toBe(true);
+  });
+});
+
 // 各方向で問題文の重複を除くと、6語・選択肢の表記は5種類になる。
 const cases = [
   { direction: "ko-ja", answer: "japanese", retained: sameJapanese },

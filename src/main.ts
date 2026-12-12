@@ -1,6 +1,6 @@
 import "./style.css";
 import { loadWords } from "./data";
-import { createAnswerHandler, getLearningTotals } from "./learning-record";
+import { createAnswerHandler, getLearningTotals, getReviewTargets } from "./learning-record";
 import { createQuiz, directions, TOTAL_QUESTIONS, type QuizQuestion } from "./quiz";
 import type { QuizSettings } from "./quiz-settings";
 
@@ -21,6 +21,7 @@ async function main(): Promise<void> {
       scope: "all",
       direction: "ko-ja",
     };
+    let isReview = false;
     let questions: QuizQuestion[] = [];
     let answeredCount = 0;
     let correctCount = 0;
@@ -30,8 +31,20 @@ async function main(): Promise<void> {
       root.innerHTML = `
         <main class="quiz-container">
           <h1>韓国語漢字語クイズ</h1>
-          <p class="progress">全${TOTAL_QUESTIONS}問・五択</p>
+          <p class="progress">最大${TOTAL_QUESTIONS}問・五択</p>
           <form>
+            <fieldset class="range-options">
+              <legend>学習モードを選んでください</legend>
+              <label class="choice-button">
+                <input type="radio" name="mode" value="normal" ${isReview ? "" : "checked"}>
+                通常学習（10問）
+              </label>
+              <label class="choice-button">
+                <input type="radio" name="mode" value="review" ${isReview ? "checked" : ""}>
+                苦手語復習（最大10問）
+              </label>
+              <p>間違えた語を、同じ方向で2回連続正解するまで復習します。</p>
+            </fieldset>
             <fieldset class="range-options">
               <legend>出題範囲を選んでください</legend>
               <label class="choice-button">
@@ -65,7 +78,7 @@ async function main(): Promise<void> {
               <label class="choice-button">
                 <input type="radio" name="direction" value="mixed"
                   ${settings.direction === "mixed" ? "checked" : ""}>
-                双方向混合（各5問）
+                双方向混合（通常学習は各5問）
               </label>
             </fieldset>
             ${errorMessage ? '<p role="alert"></p>' : ""}
@@ -88,6 +101,7 @@ async function main(): Promise<void> {
         if (scope !== "all" && scope !== "common" && scope !== "caution") return;
         if (direction !== "ko-ja" && direction !== "ja-ko" && direction !== "mixed") return;
 
+        isReview = data.get("mode") === "review";
         settings = { scope, direction };
         startQuiz();
       });
@@ -95,9 +109,18 @@ async function main(): Promise<void> {
 
     function startQuiz(): void {
       try {
-        questions = createQuiz(words, settings);
+        const targets = isReview ? getReviewTargets() : undefined;
+        if (targets === null) {
+          showSettings("学習記録を読み込めません。通常学習は続けられます。");
+          return;
+        }
+        questions = createQuiz(words, settings, targets);
+        if (questions.length === 0) {
+          showSettings("選択した範囲・方向に復習対象の単語はありません。");
+          return;
+        }
       } catch (error) {
-        const count = settings.direction === "mixed" ? "各方向5問ずつ" : "10問";
+        const count = isReview ? "" : settings.direction === "mixed" ? "各方向5問ずつ" : "10問";
         const reason = error instanceof Error ? error.message : String(error);
         showSettings(`${reason} 五択問題を${count}作れません。出題範囲か方向を変更してください。`);
         return;
@@ -116,10 +139,10 @@ async function main(): Promise<void> {
         : "学習記録を読み込めないため、累計を表示できません。";
       root.innerHTML = `
         <main class="quiz-container">
-        <h1>クイズ終了！</h1>
+        <h1>${isReview ? "苦手語復習" : "クイズ"}終了！</h1>
         <p class="progress">${labels[settings.scope]}・${settings.direction === "mixed" ? "双方向混合" : directions[settings.direction].label}</p>
         <p class="result-score">
-          ${TOTAL_QUESTIONS}問中、${correctCount}問正解でした。
+          ${questions.length}問中、${correctCount}問正解でした。
         </p>
         <p class="progress">${summary}</p>
         ${unsavedCount ? `<p role="alert">今回の${unsavedCount}問は保存できず、累計に含まれていません。</p>` : ""}
@@ -134,7 +157,7 @@ async function main(): Promise<void> {
 
     // クイズの問題を表示
     function showQuestion(): void {
-      if (answeredCount >= TOTAL_QUESTIONS) {
+      if (answeredCount >= questions.length) {
         showResult();
         return;
       }
@@ -147,9 +170,9 @@ async function main(): Promise<void> {
           <h1>韓国語漢字語クイズ</h1>
 
           <p class="progress">
-            ${labels[settings.scope]}・${label}<br>
+            ${isReview ? "苦手語復習・" : ""}${labels[settings.scope]}・${label}<br>
             第 ${answeredCount + 1}問 /
-            ${TOTAL_QUESTIONS}問
+            ${questions.length}問
             正解 ${correctCount}問
           </p>
 
@@ -250,7 +273,7 @@ async function main(): Promise<void> {
           }
 
           nextButton.hidden = false;
-          nextButton.textContent = answeredCount === TOTAL_QUESTIONS ? "結果を見る" : "次の問題";
+          nextButton.textContent = answeredCount === questions.length ? "結果を見る" : "次の問題";
         });
       });
       

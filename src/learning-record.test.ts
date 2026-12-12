@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { createAnswerHandler, getLearningTotals, loadRecords } from "./learning-record";
+import { createAnswerHandler, getLearningTotals, getReviewTargets, loadRecords } from "./learning-record";
 
 const key = "hanja-quiz:learning:v1";
 const id = "학교_學校";
@@ -22,6 +22,28 @@ afterEach(() => {
 function answer(correct: boolean) {
   return createAnswerHandler(id, "ko-ja")(correct ? id : "別の単語");
 }
+
+it("間違えた方向だけを復習し、2連続正解で外れ、再度の誤答で戻る", () => {
+  answer(true);
+  expect(getReviewTargets()).toEqual([]);
+  answer(false);
+  createAnswerHandler(id, "ja-ko")(id);
+  answer(true);
+  expect(getReviewTargets()).toMatchObject([{ wordId: id, direction: "ko-ja", streak: 1 }]);
+  answer(false);
+  answer(true);
+  expect(getReviewTargets()).toHaveLength(1);
+  answer(true);
+  expect(getReviewTargets()).toEqual([]);
+  answer(false);
+  expect(getReviewTargets()).toMatchObject([{ streak: 0 }]);
+});
+
+it("復習対象なしと記録の破損を区別する", () => {
+  expect(getReviewTargets()).toEqual([]);
+  data.set(key, "{");
+  expect(getReviewTargets()).toBeNull();
+});
 
 it("初回の回答を指定キーに保存し、日時を含めて読み直せる", () => {
   const now = new Date("2026-12-12T10:00:00.000Z");

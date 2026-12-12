@@ -69,7 +69,11 @@ export function createQuestion(
     }
 
     // 正解となる単語を選択
-    const correct = shuffled(unseen)[0];
+    return buildQuestion(shuffled(unseen)[0], eligible, direction);
+}
+
+// 復習でも誤答は出題範囲内の通常語彙から選ぶ。
+function buildQuestion(correct: Word, eligible: Word[], direction: ActiveDirection): QuizQuestion {
 
     // 選択肢に表示する言語で重複を判定する
     const { answer } = directions[direction];
@@ -101,16 +105,20 @@ export function createQuestion(
         throw new Error("誤答候補が4未満です。");
     }
         
-        // 正答1件と誤答4件をランダムに並べる
-        return {
-            direction,
-            correct,
-            choices: shuffled([correct, ...wrongChoices])
-        };
-    }
+    // 正答1件と誤答4件をランダムに並べる
+    return {
+        direction,
+        correct,
+        choices: shuffled([correct, ...wrongChoices])
+    };
+}
 
 // 開始前に全問を生成し、途中で候補が足りなくなるのを防ぐ。
-export function createQuiz(words: Word[], settings: QuizSettings): QuizQuestion[] {
+export function createQuiz(
+    words: Word[],
+    settings: QuizSettings,
+    reviewTargets?: ReadonlyArray<{ wordId: string; direction: ActiveDirection }>
+): QuizQuestion[] {
     const { scope, direction } = settings;
     const questions: QuizQuestion[] = [];
 
@@ -118,6 +126,24 @@ export function createQuiz(words: Word[], settings: QuizSettings): QuizQuestion[
         return getEligibleWords(words, mode).filter(
             (word) => scope === "all" || word.category === scope
         );
+    }
+
+    // 未指定なら通常学習。空配列は復習対象が0件の状態。
+    if (reviewTargets !== undefined) {
+        const modes: ActiveDirection[] = direction === "mixed" ? ["ko-ja", "ja-ko"] : [direction];
+        const candidates = modes.flatMap((mode) => {
+            const pool = candidatesFor(mode);
+            const ids = new Set(reviewTargets.filter((r) => r.direction === mode).map((r) => r.wordId));
+            return pool.filter((word) => ids.has(word.id)).map((word) => ({ word, mode, pool }));
+        });
+        const used = new Set<string>();
+        for (const { word, mode, pool } of shuffled(candidates)) {
+            if (used.has(word.id)) continue;
+            questions.push(buildQuestion(word, pool, mode));
+            used.add(word.id);
+            if (questions.length === TOTAL_QUESTIONS) break;
+        }
+        return questions;
     }
 
     function addQuestions(mode: ActiveDirection, pool: Word[], count: number, reserved: string[] = []) {

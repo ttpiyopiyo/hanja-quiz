@@ -91,6 +91,12 @@ export function createAnswerHandler(wordId: string, direction: ActiveDirection) 
   };
 }
 
+export function getReviewTargets() {
+  const records = loadRecords();
+  if (!records) return null;
+  return records.filter((record) => record.incorrect > 0 && record.streak < 2);
+}
+
 export function getLearningTotals() {
   const records = loadRecords();
   if (!records) return null;
