@@ -1,4 +1,17 @@
 import type { Word } from './types';
+import type { QuizDirection } from "./quiz-settings";
+
+export type ActiveDirection = Exclude<QuizDirection, "mixed">;
+
+// 問題の生成と画面表示で同じ言語を使う
+export const directions = {
+    "ko-ja": { prompt: "korean", answer: "japanese", label: "韓国語→日本語" },
+    "ja-ko": { prompt: "japanese", answer: "korean", label: "日本語→韓国語" },
+} as const satisfies Record<ActiveDirection, {
+    prompt: "korean" | "japanese";
+    answer: "korean" | "japanese";
+    label: string;
+}>;
 
 export interface QuizQuestion {
 correct: Word;
@@ -18,25 +31,21 @@ for (let i = result.length - 1; i > 0; i--) {
 return result;
 }
 
-// 分類をまたぐ同音異義語も除外するため、全単語を対象にする
-export function getEligibleWords(words: Word[]): Word[] {
-
-    // 同じ韓国語表記が何件あるか調べる
+// 出題範囲を絞る前に、問題文が重複する単語を全体から除外する
+export function getEligibleWords(words: Word[], direction: ActiveDirection): Word[] {
+    const { prompt } = directions[direction];
     const counts = new Map<string, number>();
 
     for (const word of words) {
-        counts.set(
-            word.korean, 
-            (counts.get(word.korean) ?? 0) + 1
-        );
+        const text = word[prompt].trim();
+        counts.set(text, (counts.get(text) ?? 0) + 1);
     }
 
-    // 最初の版では同音異義語を除外する
     return words.filter(
         (word) => 
             word.korean.trim() !== "" &&
             word.japanese.trim() !== "" &&
-            counts.get(word.korean) === 1
+            counts.get(word[prompt].trim()) === 1
         );
 
 }
@@ -44,7 +53,8 @@ export function getEligibleWords(words: Word[]): Word[] {
 // 選択した範囲の単語から五択問題を一つ生成する
 export function createQuestion(
     eligible: Word[],
-    userIDs: ReadonlySet<string>
+    userIDs: ReadonlySet<string>,
+    direction: ActiveDirection
 ): QuizQuestion {
     // 今回まだ出題していない単語に絞る
     const unseen = eligible.filter(
@@ -58,16 +68,17 @@ export function createQuestion(
     // 正解となる単語を選択
     const correct = shuffled(unseen)[0];
 
-    // 正解と同じ日本語の選択肢は除外する
+    // 選択肢に表示する言語で重複を判定する
+    const { answer } = directions[direction];
     const usedLabels = new Set<string>([
-        correct.japanese.trim()
+        correct[answer].trim()
     ]);
 
     const wrongChoices: Word[] = [];
 
     // 誤答を4件集める。
     for (const candidate of shuffled(eligible)) {
-        const label = candidate.japanese.trim();
+        const label = candidate[answer].trim();
 
         if (
             candidate.id === correct.id ||

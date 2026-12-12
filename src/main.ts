@@ -1,7 +1,7 @@
 import "./style.css";
 import { loadWords } from "./data";
-import { createQuestion, getEligibleWords } from "./quiz";
-import type { QuizScope } from "./quiz-settings";
+import { createQuestion, directions, getEligibleWords, type ActiveDirection } from "./quiz";
+import type { QuizSettings } from "./quiz-settings";
 import type { Word } from "./types";
 
 const TOTAL_QUESTIONS = 10;
@@ -17,9 +17,12 @@ async function main(): Promise<void> {
   root.textContent = "Loading words...";
 
   try {
-    const words = getEligibleWords(await loadWords());
+    const words = await loadWords();
     const labels = { all: "全語彙", common: "①共通語", caution: "②要注意語" };
-    let category: QuizScope = "all";
+    let settings: QuizSettings & { direction: ActiveDirection } = {
+      scope: "all",
+      direction: "ko-ja",
+    };
     let quizWords: Word[] = [];
 
     const userIDs = new Set<string>();
@@ -36,18 +39,31 @@ async function main(): Promise<void> {
               <legend>出題範囲を選んでください</legend>
               <label class="choice-button">
                 <input type="radio" name="category" value="all"
-                  ${category === "all" ? "checked" : ""}>
+                  ${settings.scope === "all" ? "checked" : ""}>
                 ${labels.all}
               </label>
               <label class="choice-button">
                 <input type="radio" name="category" value="common"
-                  ${category === "common" ? "checked" : ""}>
+                  ${settings.scope === "common" ? "checked" : ""}>
                 ${labels.common}
               </label>
               <label class="choice-button">
                 <input type="radio" name="category" value="caution"
-                  ${category === "caution" ? "checked" : ""}>
+                  ${settings.scope === "caution" ? "checked" : ""}>
                 ${labels.caution}
+              </label>
+            </fieldset>
+            <fieldset class="range-options">
+              <legend>出題方向を選んでください</legend>
+              <label class="choice-button">
+                <input type="radio" name="direction" value="ko-ja"
+                  ${settings.direction === "ko-ja" ? "checked" : ""}>
+                ${directions["ko-ja"].label}
+              </label>
+              <label class="choice-button">
+                <input type="radio" name="direction" value="ja-ko"
+                  ${settings.direction === "ja-ko" ? "checked" : ""}>
+                ${directions["ja-ko"].label}
               </label>
             </fieldset>
             <button class="action-button" type="submit">クイズを開始する</button>
@@ -61,14 +77,16 @@ async function main(): Promise<void> {
       }
       form.addEventListener("submit", (event) => {
         event.preventDefault();
-        const selected = new FormData(form).get("category");
-        if (selected === "all" || selected === "common" || selected === "caution") {
-          category = selected;
-          quizWords = selected === "all"
-            ? words
-            : words.filter((word) => word.category === selected);
-          startQuiz();
-        }
+        const data = new FormData(form);
+        const scope = data.get("category");
+        const direction = data.get("direction");
+        if (scope !== "all" && scope !== "common" && scope !== "caution") return;
+        if (direction !== "ko-ja" && direction !== "ja-ko") return;
+
+        settings = { scope, direction };
+        const eligible = getEligibleWords(words, direction);
+        quizWords = eligible.filter((word) => scope === "all" || word.category === scope);
+        startQuiz();
       });
     }
 
@@ -84,12 +102,12 @@ async function main(): Promise<void> {
       root.innerHTML = `
         <main class="quiz-container">
         <h1>クイズ終了！</h1>
-        <p class="progress">${labels[category]}</p>
+        <p class="progress">${labels[settings.scope]}・${directions[settings.direction].label}</p>
         <p class="result-score">
           ${TOTAL_QUESTIONS}問中、${correctCount}問正解でした。
         </p>
         <button id="restart" class="action-button">もう一度挑戦する</button>
-        <button id="settings" class="choice-button">出題範囲を変更する</button>
+        <button id="settings" class="choice-button">出題設定を変更する</button>
       </main>
         `;
     
@@ -104,7 +122,8 @@ async function main(): Promise<void> {
         return;
       }
       
-      const question = createQuestion(quizWords, userIDs);
+      const { prompt, answer, label } = directions[settings.direction];
+      const question = createQuestion(quizWords, userIDs, settings.direction);
       userIDs.add(question.correct.id);
 
       root.innerHTML = `
@@ -112,14 +131,14 @@ async function main(): Promise<void> {
           <h1>韓国語漢字語クイズ</h1>
 
           <p class="progress">
-            ${labels[category]}<br>
+            ${labels[settings.scope]}・${label}<br>
             第 ${answeredCount + 1}問 /
             ${TOTAL_QUESTIONS}問
             正解 ${correctCount}問
           </p>
 
           <section class="question-card">
-            <p>次の韓国語の意味は？</p>
+            <p>${prompt === "korean" ? "次の韓国語の意味は？" : "次の日本語に合う韓国語は？"}</p>
             <div id="question-word"></div>
           </section>
           
@@ -147,7 +166,7 @@ async function main(): Promise<void> {
         throw new Error("必要なHTML要素が見つかりません。");
       }
 
-      wordElement.textContent = question.correct.korean;
+      wordElement.textContent = question.correct[prompt];
 
       const buttons: HTMLButtonElement[] = [];
       let answered = false;
@@ -158,7 +177,7 @@ async function main(): Promise<void> {
 
         button.type = "button";
         button.className = "choice-button";
-        button.textContent = `${index + 1}. ${choice.japanese}`;
+        button.textContent = `${index + 1}. ${choice[answer]}`;
 
         choicesElement.appendChild(button);
         buttons.push(button);
