@@ -36,6 +36,22 @@ it("初回の回答を指定キーに保存し、日時を含めて読み直せ�
   }]);
 });
 
+it("モジュール再読み込み後も保存済みの回答数と連続正解回数を引き継ぐ", async () => {
+  answer(true);
+  createAnswerHandler(id, "ja-ko")("誤答");
+
+  // ブラウザの再読み込みを想定し、保存データを残してモジュールを初期化する。
+  vi.resetModules();
+  const reloaded = await import("./learning-record");
+  expect(reloaded.getLearningTotals()).toEqual({ answers: 2, accuracy: "50.0" });
+  expect(reloaded.createAnswerHandler(id, "ko-ja")(id)?.warning).toBeNull();
+  expect(reloaded.loadRecords()).toMatchObject([
+    { direction: "ko-ja", answers: 2, correct: 2, streak: 2 },
+    { direction: "ja-ko", answers: 1, incorrect: 1, streak: 0 },
+  ]);
+  expect(reloaded.getLearningTotals()).toEqual({ answers: 3, accuracy: "66.7" });
+});
+
 it("正解を連続で数え、誤答でリセットし、次の正解から再開する", () => {
   answer(true);
   answer(true);
