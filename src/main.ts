@@ -1,4 +1,5 @@
 import "./style.css";
+import "./pwa";
 import { setupBackup } from "./backup";
 import { loadWords } from "./data";
 import { createAnswerHandler, getLearningTotals, getReviewTargets } from "./learning-record";
