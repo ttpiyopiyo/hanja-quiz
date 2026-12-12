@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+
+      - id: install
+        run: npm ci
+
+      - run: npm test
+
+      # テストが失敗しても、依存関係のインストールが成功していればビルドを確認する。
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run build
