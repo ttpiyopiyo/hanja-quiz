@@ -1,4 +1,5 @@
 import "./style.css";
+import { setupBackup } from "./backup";
 import { loadWords } from "./data";
 import { createAnswerHandler, getLearningTotals, getReviewTargets } from "./learning-record";
 import { createQuiz, directions, TOTAL_QUESTIONS, type QuizQuestion } from "./quiz";
@@ -84,9 +85,20 @@ async function main(): Promise<void> {
             ${errorMessage ? '<p role="alert"></p>' : ""}
             <button class="action-button" type="submit">クイズを開始する</button>
           </form>
+          <details class="feedback">
+            <summary>学習データの管理</summary>
+            <p>単語と出題方向の組み合わせを1件として保存します。</p>
+            <button type="button" class="action-button" id="backup">JSONをダウンロード</button>
+            <p>復元すると現在の記録をすべて置き換えます。先にバックアップを取ることをおすすめします。</p>
+            <label>復元するJSONファイル
+              <input class="choice-button" type="file" id="restore" accept=".json,application/json">
+            </label>
+            <p id="backup-status" role="status"></p>
+          </details>
         </main>
       `;
 
+      setupBackup(root);
       const alert = root.querySelector('[role="alert"]');
       if (alert) alert.textContent = errorMessage;
       const form = root.querySelector("form");

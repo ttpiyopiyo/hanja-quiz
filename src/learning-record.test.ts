@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { createAnswerHandler, getLearningTotals, getReviewTargets, loadRecords } from "./learning-record";
+import {
+  createAnswerHandler, exportRecords, getLearningTotals, getReviewTargets, importRecords, loadRecords,
+} from "./learning-record";
 
 const key = "hanja-quiz:learning:v1";
 const id = "학교_學校";
@@ -22,6 +24,77 @@ afterEach(() => {
 function answer(correct: boolean) {
   return createAnswerHandler(id, "ko-ja")(correct ? id : "別の単語");
 }
+
+it("v1のJSONを出力し、確認後に方向別の記録と復習状態を復元する", () => {
+  answer(true);
+  createAnswerHandler(id, "ja-ko")("誤答");
+  const saved = loadRecords();
+  const backup = exportRecords();
+  expect(JSON.parse(backup)).toEqual({ version: 1, records: saved });
+
+  createAnswerHandler("別の語", "ko-ja")("別の語");
+  const before = data.get(key);
+  const confirm = vi.fn(() => {
+    expect(data.get(key)).toBe(before);
+    return true;
+  });
+  expect(importRecords(backup, confirm)).toBe(2);
+  expect(confirm).toHaveBeenCalledWith(3, 2);
+  expect(loadRecords()).toEqual(saved);
+  expect(getReviewTargets()).toMatchObject([{ wordId: id, direction: "ja-ko" }]);
+});
+
+it("0件の復元も確認が必要で、キャンセル時は書き込まない", () => {
+  const empty = exportRecords();
+  answer(true);
+  const before = data.get(key);
+  const confirm = vi.fn(() => false);
+  expect(importRecords(empty, confirm)).toBeNull();
+  expect(confirm).toHaveBeenCalledWith(1, 0);
+  expect(data.get(key)).toBe(before);
+});
+
+it("不正JSON、別バージョン、重複、集計の矛盾は確認前に拒否する", () => {
+  answer(true);
+  const before = data.get(key);
+  const record = loadRecords()?.[0];
+  const confirm = vi.fn(() => true);
+  for (const raw of [
+    "{", '{"version":2,"records":[]}',
+    JSON.stringify({ version: 1, records: [record, record] }),
+    JSON.stringify({ version: 1, records: [{ ...record, incorrect: 2 }] }),
+  ]) {
+    expect(() => importRecords(raw, confirm)).toThrow(/無効/);
+    expect(data.get(key)).toBe(before);
+  }
+  expect(confirm).not.toHaveBeenCalled();
+});
+
+it("現在の記録が破損している場合は空のバックアップ作成も上書きも拒否する", () => {
+  const backup = exportRecords();
+  data.set(key, "{");
+  expect(() => exportRecords()).toThrow();
+  expect(() => importRecords(backup, () => true)).toThrow();
+  expect(data.get(key)).toBe("{");
+});
+
+it("確認中に新しい回答が保存された場合は復元を中止する", () => {
+  const backup = exportRecords();
+  expect(() => importRecords(backup, () => {
+    answer(false);
+    return true;
+  })).toThrow(/確認中/);
+  expect(loadRecords()).toMatchObject([{ incorrect: 1 }]);
+});
+
+it("復元時の容量不足を通知し、既存の記録を残す", () => {
+  const backup = exportRecords();
+  answer(true);
+  const before = data.get(key);
+  vi.stubGlobal("localStorage", { ...storage, setItem() { throw new Error("QuotaExceededError"); } });
+  expect(() => importRecords(backup, () => true)).toThrow(/空き容量/);
+  expect(data.get(key)).toBe(before);
+});
 
 it("間違えた方向だけを復習し、2連続正解で外れ、再度の誤答で戻る", () => {
   answer(true);

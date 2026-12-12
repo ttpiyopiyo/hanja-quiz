@@ -32,11 +32,9 @@ function isRecord(value: unknown): value is LearningRecord {
     new Date(lastAnsweredAt).toISOString() === lastAnsweredAt;
 }
 
-// 未保存は空配列、読み取り不能・破損・未対応形式は null として区別する。
-export function loadRecords(): LearningRecord[] | null {
+// ブラウザの保存データとバックアップに同じ検証を適用する。
+function parseRecords(raw: string): LearningRecord[] | null {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw === null) return [];
     const data: unknown = JSON.parse(raw);
     if (!data || typeof data !== "object" ||
         !("version" in data) || data.version !== VERSION ||
@@ -49,6 +47,49 @@ export function loadRecords(): LearningRecord[] | null {
   } catch {
     return null;
   }
+}
+
+function serializeRecords(records: LearningRecord[]): string {
+  return JSON.stringify({ version: VERSION, records });
+}
+
+// 未保存は空配列、読み取り不能・破損・未対応形式は null として区別する。
+export function loadRecords(): LearningRecord[] | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw === null ? [] : parseRecords(raw);
+  } catch {
+    return null;
+  }
+}
+
+export function exportRecords(): string {
+  const records = loadRecords();
+  if (!records) throw new Error("現在の学習記録を読み込めません。");
+  return serializeRecords(records);
+}
+
+export function importRecords(
+  raw: string,
+  confirmReplace: (currentCount: number, incomingCount: number) => boolean,
+): number | null {
+  const incoming = parseRecords(raw);
+  if (!incoming) {
+    throw new Error("バックアップが無効です。形式、バージョン、記録の重複や数値を確認してください。");
+  }
+  const currentRecords = loadRecords();
+  if (!currentRecords) throw new Error("現在の学習記録を確認できません。");
+  if (!confirmReplace(currentRecords.length, incoming.length)) return null;
+  if (exportRecords() !== serializeRecords(currentRecords)) {
+    throw new Error("確認中に学習記録が変わりました。もう一度ファイルを選択してください。");
+  }
+  try {
+    // 先に削除せず、確認後に1回だけ書き込む。
+    localStorage.setItem(STORAGE_KEY, serializeRecords(incoming));
+  } catch {
+    throw new Error("復元できませんでした。ブラウザの保存設定と空き容量を確認してください。");
+  }
+  return incoming.length;
 }
 
 function saveAnswer(wordId: string, direction: ActiveDirection, isCorrect: boolean): string | null {
@@ -73,7 +114,7 @@ function saveAnswer(wordId: string, direction: ActiveDirection, isCorrect: boole
   else records[index] = record;
 
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: VERSION, records }));
+    localStorage.setItem(STORAGE_KEY, serializeRecords(records));
     return null;
   } catch {
     return "この回答を保存できませんでした。ブラウザの保存設定と空き容量を確認してください。";
