@@ -1,5 +1,6 @@
 import "./style.css";
 import { loadWords } from "./data";
+import { createAnswerHandler, getLearningTotals } from "./learning-record";
 import { createQuiz, directions, TOTAL_QUESTIONS, type QuizQuestion } from "./quiz";
 import type { QuizSettings } from "./quiz-settings";
 
@@ -23,6 +24,7 @@ async function main(): Promise<void> {
     let questions: QuizQuestion[] = [];
     let answeredCount = 0;
     let correctCount = 0;
+    let unsavedCount = 0;
 
     function showSettings(errorMessage = ""): void {
       root.innerHTML = `
@@ -102,11 +104,16 @@ async function main(): Promise<void> {
       }
       answeredCount = 0;
       correctCount = 0;
+      unsavedCount = 0;
       showQuestion();
     }
 
     // 最終結果の表示
     function showResult(): void {
+      const totals = getLearningTotals();
+      const summary = totals
+        ? `累計回答数 ${totals.answers}問・累計正答率 ${totals.answers ? totals.accuracy + "%" : "—"}`
+        : "学習記録を読み込めないため、累計を表示できません。";
       root.innerHTML = `
         <main class="quiz-container">
         <h1>クイズ終了！</h1>
@@ -114,6 +121,8 @@ async function main(): Promise<void> {
         <p class="result-score">
           ${TOTAL_QUESTIONS}問中、${correctCount}問正解でした。
         </p>
+        <p class="progress">${summary}</p>
+        ${unsavedCount ? `<p role="alert">今回の${unsavedCount}問は保存できず、累計に含まれていません。</p>` : ""}
         <button id="restart" class="action-button">もう一度挑戦する</button>
         <button id="settings" class="choice-button">出題設定を変更する</button>
       </main>
@@ -176,7 +185,7 @@ async function main(): Promise<void> {
       wordElement.textContent = question.correct[prompt];
 
       const buttons: HTMLButtonElement[] = [];
-      let answered = false;
+      const answerOnce = createAnswerHandler(question.correct.id, question.direction);
 
       // 5つの選択肢を表示
       question.choices.forEach((choice,index) => {
@@ -191,14 +200,10 @@ async function main(): Promise<void> {
 
         // 選択肢がクリックされたときの処理
         button.addEventListener("click", () => {
-          if (answered) {
-            return;
-          }
-
-          answered = true;
+          const result = answerOnce(choice.id);
+          if (!result) return;
           answeredCount++;
-
-          const isCorrect = choice.id === question.correct.id;
+          const { isCorrect, warning } = result;
 
           if (isCorrect) {
             correctCount++;
@@ -230,6 +235,13 @@ async function main(): Promise<void> {
             ? `${korean}（${hanja}）＝ ${japanese}`
             : `${japanese} ＝ ${korean}（${hanja}）`;
           feedbackElement.append(verdict, explanation);
+          if (warning) {
+            unsavedCount++;
+            const notice = document.createElement("p");
+            notice.setAttribute("role", "alert");
+            notice.textContent = warning;
+            feedbackElement.appendChild(notice);
+          }
 
           if (question.correct.note.trim()) {
             const note = document.createElement("p");
