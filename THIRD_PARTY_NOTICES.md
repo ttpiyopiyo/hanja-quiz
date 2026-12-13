@@ -15,16 +15,9 @@
 
 開発環境では [TypeScript](https://github.com/microsoft/TypeScript)（Apache-2.0）と [Vitest](https://github.com/vitest-dev/vitest)（MIT）も使用しています。開発ツール自体や依存パッケージを再配布する場合は、各パッケージに同梱されたライセンスも確認してください。
 
-## テンプレート素材・ロゴ・フォント
+## アプリアイコンとフォント
 
-以下は初期テンプレート由来の素材で、[CC0の適用対象](LICENSE-DATA.md) から除外しています。
-
-- `public/favicon.svg`、`public/icons.svg`
-- `src/assets/hero.png`、`src/assets/typescript.svg`、`src/assets/vite.svg`
-
-Vite、TypeScript、GitHubなどの名称やロゴの権利は各権利者に帰属します。これらを利用する場合は、それぞれの利用条件やブランドガイドラインを確認してください。
-
-本アプリ専用のPNGアイコンは、MeiryoとMalgun Gothicで文字を描画した画像です。フォントファイルは同梱していません。[Microsoftのフォント利用に関するFAQ](https://learn.microsoft.com/en-us/typography/fonts/font-faq) も参照してください。
+[CC0の対象となるPWAアイコン2点](LICENSE-DATA.md) は、MeiryoとMalgun Gothicで文字を描画したPNG画像です。フォントファイルは同梱していません。[Microsoftのフォント利用に関するFAQ](https://learn.microsoft.com/en-us/typography/fonts/font-faq) も参照してください。
 
 ## メンテナンス
 
