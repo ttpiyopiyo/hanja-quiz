@@ -167,19 +167,166 @@ h1 {
 
 /* スマートフォン用 */
 @media (max-width: 480px) {
+  body {
+    line-height: 1.4;
+  }
+
   #app {
-    padding: 12px;
+    padding: 8px 12px;
   }
 
   h1 {
-    font-size: 22px;
+    font-size: 20px;
+    margin: 0;
+  }
+
+  .progress {
+    font-size: 14px;
+    margin: 3px 0 6px;
+  }
+
+  .range-options {
+    min-width: 0;
+  }
+
+  .range-options + .range-options {
+    margin-top: 16px;
+  }
+
+  .range-options legend {
+    font-size: 15px;
+  }
+
+  .range-options label {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 49px;
+    margin-top: 4px;
+    padding: 5px 10px;
+    font-size: 15px;
+  }
+
+  .range-options input[type="radio"] {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: #2563eb;
+  }
+
+  .range-options p {
+    margin: 5px 1px 0;
+    font-size: 13px;
+    color: #52647b;
+  }
+
+  /* 出題範囲は3列、出題方向は2列。学習モードは縦並びを維持する */
+  .range-options:has(input[name="category"]),
+  .range-options:has(input[name="direction"]) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 6px;
+  }
+
+  .range-options:has(input[name="category"]) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .range-options label:has(input[name="category"], input[name="direction"]) {
+    justify-content: center;
+    gap: 4px;
+    padding-inline: 2px;
+    font-size: 14px;
+  }
+
+  .range-options label:has(input[value="mixed"]) {
+    grid-column: 1 / -1;
+  }
+
+  .question-card {
+    background: #e6efff;
+    color: #244c96;
+    border: 0;
+    padding: 14px;
+    margin-bottom: 10px;
+  }
+
+  .question-card p,
+  #feedback p {
+    margin: 0;
   }
 
   #question-word {
     font-size: 36px;
+    color: #17386d;
+    margin-top: 5px;
   }
 
-  .choice-button {
-    padding: 14px;
+  .choices {
+    gap: 7px;
+  }
+
+  .choices .choice-button {
+    padding: 10px 14px;
+    min-height: 48px;
+  }
+
+  .feedback {
+    padding: 10px 12px;
+    line-height: 1.45;
+    margin-top: 9px;
+  }
+
+  details.feedback {
+    font-size: 15px;
+    min-height: 44px;
+  }
+
+  #feedback {
+    border-left: 4px solid #2563eb;
+  }
+
+  .feedback strong {
+    font-size: 17px;
+  }
+
+  .action-button {
+    padding: 12px;
+    margin-top: 10px;
+    min-height: 48px;
+  }
+}
+
+/* 縦に余裕があるときはタップ領域と間隔を広げる */
+@media (max-width: 480px) and (min-height: 720px) {
+  #app {
+    padding-top: 20px;
+  }
+
+  .range-options label {
+    min-height: 54px;
+  }
+
+  .range-options + .range-options {
+    margin-top: 22px;
+  }
+
+  .action-button {
+    margin-top: 16px;
+  }
+}
+
+@media (max-width: 480px) and (min-height: 735px) {
+  .range-options label {
+    margin-top: 7px;
+  }
+
+  .choices .choice-button {
+    min-height: 54px;
+  }
+
+  .question-card {
+    padding: 20px;
   }
 }
