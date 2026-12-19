@@ -1,0 +1,3 @@
+tool_output_token_limit = 6000
+web_search = "cached"
+model_reasoning_effort = "medium"
